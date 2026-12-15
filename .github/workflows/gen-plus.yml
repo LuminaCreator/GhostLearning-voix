@@ -6,6 +6,12 @@ on:
       decks:
         description: "Langues (JSON)"
         default: '["english","english_uk","spanish","spanish_mx","italian","japanese","korean"]'
+      wsuffix:
+        description: "Morceau des mots"
+        default: ".p5"
+      dsuffix:
+        description: "Morceau des histoires"
+        default: ".p1"
 
 permissions:
   contents: write
@@ -32,18 +38,18 @@ jobs:
       - name: Histoires (nouvelles répliques)
         run: |
           if [ -s gen/${{ matrix.deck }}.dialogues.plus.tsv ]; then
-            ITEMS=gen/${{ matrix.deck }}.dialogues.plus.tsv SUFFIX=.p1 TTS_THREADS=4 python gen/generate.py dialogues ${{ matrix.deck }} sherpa-onnx-supertonic-3-tts-int8-2026-05-11 out
+            ITEMS=gen/${{ matrix.deck }}.dialogues.plus.tsv SUFFIX=${{ github.event.inputs.dsuffix }} TTS_THREADS=4 python gen/generate.py dialogues ${{ matrix.deck }} sherpa-onnx-supertonic-3-tts-int8-2026-05-11 out
           fi
       - name: Mots et phrases (nouveaux)
         run: |
           if [ -s gen/${{ matrix.deck }}.words.plus.tsv ]; then
-            ITEMS=gen/${{ matrix.deck }}.words.plus.tsv SUFFIX=.p5 TTS_THREADS=4 python gen/generate.py words ${{ matrix.deck }} sherpa-onnx-supertonic-3-tts-int8-2026-05-11 out
+            ITEMS=gen/${{ matrix.deck }}.words.plus.tsv SUFFIX=${{ github.event.inputs.wsuffix }} TTS_THREADS=4 python gen/generate.py words ${{ matrix.deck }} sherpa-onnx-supertonic-3-tts-int8-2026-05-11 out
           fi
       - name: Envoi
         run: |
           git config user.name "LuminaCreator"
           git config user.email "327697899+LuminaCreator@users.noreply.github.com"
           mkdir -p out && cp out/* . 2>/dev/null || true
-          for f in ${{ matrix.deck }}.words.p5.* ${{ matrix.deck }}.dialogues.p1.*; do [ -f "$f" ] && git add "$f"; done; true
+          for f in ${{ matrix.deck }}.words${{ github.event.inputs.wsuffix }}.* ${{ matrix.deck }}.dialogues${{ github.event.inputs.dsuffix }}.*; do [ -f "$f" ] && git add "$f"; done; true
           git commit -qm "Voix nouvelles phrases ${{ matrix.deck }}" || exit 0
           for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((RANDOM % 20 + 5)); done
