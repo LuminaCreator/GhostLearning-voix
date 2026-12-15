@@ -44,6 +44,6 @@ jobs:
           git config user.name "LuminaCreator"
           git config user.email "327697899+LuminaCreator@users.noreply.github.com"
           mkdir -p out && cp out/* . 2>/dev/null || true
-          git add ${{ matrix.deck }}.*.p5.* ${{ matrix.deck }}.dialogues.p1.* 2>/dev/null || true
+          for f in ${{ matrix.deck }}.words.p5.* ${{ matrix.deck }}.dialogues.p1.*; do [ -f "$f" ] && git add "$f"; done; true
           git commit -qm "Voix nouvelles phrases ${{ matrix.deck }}" || exit 0
           for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((RANDOM % 20 + 5)); done
