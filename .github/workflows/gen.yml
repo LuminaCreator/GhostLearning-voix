@@ -1,0 +1,45 @@
+name: Génération des voix
+
+on:
+  workflow_dispatch:
+    inputs:
+      decks:
+        description: "Langues (JSON)"
+        default: '["english","english_uk","spanish","spanish_mx","italian","japanese","korean"]'
+
+permissions:
+  contents: write
+
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        deck: ${{ fromJSON(github.event.inputs.decks) }}
+        part: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q "sherpa-onnx==2.0.4" numpy
+          curl -sL -o st.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
+          tar xjf st.tar.bz2
+      - name: Histoires
+        if: matrix.part == 0
+        run: ITEMS=gen/${{ matrix.deck }}.dialogues.tsv TTS_THREADS=4 python gen/generate.py dialogues ${{ matrix.deck }} sherpa-onnx-supertonic-3-tts-int8-2026-05-11 out
+      - name: Mots et exemples
+        run: ITEMS=gen/${{ matrix.deck }}.words.tsv PARTS=5 PART=${{ matrix.part }} TTS_THREADS=4 python gen/generate.py words ${{ matrix.deck }} sherpa-onnx-supertonic-3-tts-int8-2026-05-11 out
+      - name: Envoi
+        run: |
+          git config user.name "LuminaCreator"
+          git config user.email "327697899+LuminaCreator@users.noreply.github.com"
+          cp out/* .
+          git add ${{ matrix.deck }}.*.pack ${{ matrix.deck }}.*.idx
+          git commit -qm "Voix ${{ matrix.deck }} ${{ matrix.part }}"
+          for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((RANDOM % 20 + 5)); done
