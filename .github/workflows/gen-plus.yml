@@ -1,0 +1,49 @@
+name: Voix des nouvelles phrases
+
+on:
+  workflow_dispatch:
+    inputs:
+      decks:
+        description: "Langues (JSON)"
+        default: '["english","english_uk","spanish","spanish_mx","italian","japanese","korean"]'
+
+permissions:
+  contents: write
+
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        deck: ${{ fromJSON(github.event.inputs.decks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q "sherpa-onnx==2.0.4" numpy
+          curl -sL -o st.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
+          tar xjf st.tar.bz2
+      - name: Histoires (nouvelles répliques)
+        run: |
+          if [ -s gen/${{ matrix.deck }}.dialogues.plus.tsv ]; then
+            ITEMS=gen/${{ matrix.deck }}.dialogues.plus.tsv SUFFIX=.p1 TTS_THREADS=4 python gen/generate.py dialogues ${{ matrix.deck }} sherpa-onnx-supertonic-3-tts-int8-2026-05-11 out
+          fi
+      - name: Mots et phrases (nouveaux)
+        run: |
+          if [ -s gen/${{ matrix.deck }}.words.plus.tsv ]; then
+            ITEMS=gen/${{ matrix.deck }}.words.plus.tsv SUFFIX=.p5 TTS_THREADS=4 python gen/generate.py words ${{ matrix.deck }} sherpa-onnx-supertonic-3-tts-int8-2026-05-11 out
+          fi
+      - name: Envoi
+        run: |
+          git config user.name "LuminaCreator"
+          git config user.email "327697899+LuminaCreator@users.noreply.github.com"
+          mkdir -p out && cp out/* . 2>/dev/null || true
+          git add ${{ matrix.deck }}.*.p5.* ${{ matrix.deck }}.dialogues.p1.* 2>/dev/null || true
+          git commit -qm "Voix nouvelles phrases ${{ matrix.deck }}" || exit 0
+          for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((RANDOM % 20 + 5)); done

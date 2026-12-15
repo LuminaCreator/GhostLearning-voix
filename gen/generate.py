@@ -94,8 +94,26 @@ def word_items(deck):
     return out
 
 
+def path_items(deck):
+    """Phrases des leçons du chemin (phrases, victoires, fiches), lues avec la voix des mots."""
+    p = os.path.join(DECKS, f"{deck}.path.txt")
+    out = []
+    if not os.path.exists(p):
+        return out
+    for raw in open(p, encoding="utf-8"):
+        f = raw.rstrip("\n").split("\t")
+        if f[0] in ("phrase", "victoire") and len(f) > 1:
+            out.append(("W", f[1].strip(), f[1].strip(), SPEED.get("A1", 0.9)))
+        elif f[0] == "fiche" and len(f) > 2:
+            for row in f[2].split("|"):
+                en = row.split(" = ")[0].strip()
+                if en:
+                    out.append(("W", en, en, SPEED.get("A1", 0.9)))
+    return out
+
+
 def todo_of(mode, deck):
-    items = dialogue_items(deck) if mode == "dialogues" else word_items(deck)
+    items = dialogue_items(deck) if mode == "dialogues" else word_items(deck) + path_items(deck)
     seen, todo = set(), []
     for v, k_text, say, sp in items:
         k = key(v, k_text)
@@ -128,7 +146,7 @@ def main():
     if os.environ.get("MAX"): todo = todo[:int(os.environ["MAX"])]
     # Découpage en morceaux (PART sur PARTS) pour rester sous la limite de durée d'un job GitHub.
     parts, part = int(os.environ.get("PARTS", "1")), int(os.environ.get("PART", "0"))
-    suffix = f".p{part}" if parts > 1 else ""
+    suffix = os.environ.get("SUFFIX") or (f".p{part}" if parts > 1 else "")
     todo = todo[part::parts]
     print(f"{deck} {mode}: {len(todo)} audios", flush=True)
 
