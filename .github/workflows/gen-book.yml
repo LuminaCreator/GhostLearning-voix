@@ -41,8 +41,7 @@ jobs:
         run: |
           git config user.name "LuminaCreator"
           git config user.email "327697899+LuminaCreator@users.noreply.github.com"
-          git sparse-checkout disable 2>/dev/null || true
           cp out/* .
-          git add english.dialogues.${{ github.event.inputs.book }}.*
+          git add --sparse english.dialogues.${{ github.event.inputs.book }}.*
           git commit -qm "Voix du livre ${{ matrix.v }}" || exit 0
           for i in 1 2 3 4 5 6 7 8 10 12; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((RANDOM % 30 + 5)); done
