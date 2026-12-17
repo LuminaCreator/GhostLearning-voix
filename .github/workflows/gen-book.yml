@@ -1,0 +1,48 @@
+name: Voix du livre (10 voix)
+
+on:
+  workflow_dispatch:
+    inputs:
+      book:
+        description: "Nom des listes gen/english.<book>.b<N>.tsv"
+        default: "book"
+
+permissions:
+  contents: write
+
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ["0","1","2","3","4","5","6","7","8","9","samples"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            gen
+            .github
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q "sherpa-onnx==2.0.4" numpy
+          curl -sL -o st.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
+          tar xjf st.tar.bz2
+      - name: Génération
+        run: |
+          if [ "${{ matrix.v }}" = "samples" ]; then L=gen/english.${{ github.event.inputs.book }}.samples.tsv; S=.${{ github.event.inputs.book }}.samples; else L=gen/english.${{ github.event.inputs.book }}.b${{ matrix.v }}.tsv; S=.${{ github.event.inputs.book }}.b${{ matrix.v }}; fi
+          ITEMS=$L SUFFIX=$S TTS_THREADS=4 python gen/generate.py dialogues english sherpa-onnx-supertonic-3-tts-int8-2026-05-11 out
+      - name: Envoi
+        run: |
+          git config user.name "LuminaCreator"
+          git config user.email "327697899+LuminaCreator@users.noreply.github.com"
+          git sparse-checkout disable 2>/dev/null || true
+          cp out/* .
+          git add english.dialogues.${{ github.event.inputs.book }}.*
+          git commit -qm "Voix du livre ${{ matrix.v }}" || exit 0
+          for i in 1 2 3 4 5 6 7 8 10 12; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep $((RANDOM % 30 + 5)); done

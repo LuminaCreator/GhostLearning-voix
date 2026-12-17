@@ -15,7 +15,7 @@ import numpy as np
 
 LANG = {"english": "en", "english_uk": "en", "spanish": "es", "spanish_mx": "es", "italian": "it", "japanese": "ja", "korean": "ko"}
 # Supertonic 3 : sid 0-4 = femmes, 5-9 = hommes.
-SID = {"F1": 0, "F2": 1, "N": 2, "M1": 5, "M2": 6, "W": 0}
+SID = {"F1": 0, "F2": 1, "N": 2, "M1": 5, "M2": 6, "W": 0, **{f"B{i}": i for i in range(10)}}  # B0-B9 : voix du livre au choix
 # Débit selon le niveau : lent pour les débutants, naturel en C1-C2 (demande de Kevin).
 SPEED = {"A1": 0.78, "A2": 0.84, "B1": 0.9, "B2": 0.95, "C1": 1.0, "C2": 1.0}
 DECKS = os.path.join(os.path.dirname(__file__), "../../app/src/main/assets/decks")
